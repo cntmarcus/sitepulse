@@ -1,56 +1,90 @@
-sitepulse/                              <-- PASTA RAIZ DO PROJETO
-├── api-core/                           <-- 1ª PASTA (Python + FastAPI: Cérebro Administrativo)
+# 🚀 SitePulse
+
+**Monitoramento de disponibilidade e desempenho de aplicações e sites.**
+
+O SitePulse é um projeto em desenvolvimento que tem como objetivo monitorar sites e serviços web, verificando sua disponibilidade, latência e possíveis instabilidades.
+
+A proposta é construir uma plataforma capaz de identificar quedas, registrar incidentes e notificar usuários quando algum serviço apresentar problemas.
+
+## 🛠️ Tecnologias utilizadas
+
+- **Python + FastAPI** — API principal e gerenciamento da aplicação.
+- **Go** — Motor de monitoramento e verificações HTTP simultâneas.
+- **PostgreSQL** — Banco de dados principal.
+- **Redis** — Cache e comunicação entre serviços.
+- **Docker** — Containerização e gerenciamento dos serviços.
+
+## 🏗️ Arquitetura do projeto
+
+O projeto está organizado em quatro componentes principais, separados por responsabilidade:
+
+```text
+sitepulse/
+│
+├── api-core/                  # API administrativa (Python + FastAPI)
 │   ├── app/
-│   │   ├── core/
-│   │   │   ├── __init__.py
-│   │   │   ├── config.py               <-- Lê as variáveis do arquivo .env
-│   │   │   ├── database.py             <-- Abre conexão com o PostgreSQL
-│   │   │   ├── redis.py                <-- Abre conexão com o Redis (Rate Limit e cache)
-│   │   │   └── security.py             <-- Criptografa senhas e gera token JWT de login
-│   │   ├── models/
-│   │   │   └── __init__.py             <-- Modelos das 6 tabelas do banco em Python (SQLAlchemy)
-│   │   ├── repositories/
-│   │   │   └── __init__.py             <-- Consultas ao banco de dados (SELECT, INSERT, UPDATE)
-│   │   ├── routers/
-│   │   │   └── __init__.py             <-- Endpoints HTTP (/auth, /monitors, /channels, /status)
-│   │   ├── schemas/
-│   │   │   └── __init__.py             <-- Validação de entrada/saída (CNPJ 14 dígitos, URL válida)
-│   │   ├── services/
-│   │   │   └── __init__.py             <-- Regras de negócio (busca CNPJ na API, trava 1 URL, SLA)
-│   │   ├── __init__.py
-│   │   └── main.py                     <-- Liga o servidor FastAPI e registra as rotas
-│   ├── Dockerfile                      <-- Receita do contêiner da API
-│   └── requirements.txt                <-- Bibliotecas Python (fastapi, uvicorn, sqlalchemy, etc.)
+│   │   ├── core/              # Configurações, banco, Redis e segurança
+│   │   ├── models/            # Modelos das tabelas (SQLAlchemy)
+│   │   ├── repositories/      # Consultas e operações no banco
+│   │   ├── routers/           # Endpoints HTTP
+│   │   ├── schemas/           # Validação de dados
+│   │   ├── services/          # Regras de negócio
+│   │   └── main.py            # Inicialização da API
+│   ├── Dockerfile
+│   └── requirements.txt
 │
-├── database/                           <-- 2ª PASTA (Banco de Dados)
-│   └── schema.sql                      <-- Script SQL que cria as 6 tabelas e os 3 índices
+├── database/                  # Estrutura do banco de dados
+│   └── schema.sql
 │
-├── monitoring-engine/                  <-- 3ª PASTA (Go: Operário de Alta Velocidade)
+├── monitoring-engine/         # Motor de monitoramento (Go)
 │   ├── cmd/
 │   │   └── engine/
-│   │       └── main.go                 <-- Inicia o agendador em loop e o Worker Pool de goroutines
+│   │       └── main.go
 │   ├── internal/
-│   │   ├── checker/
-│   │   │   └── checker.go              <-- Dispara requisições HTTP simultâneas e mede latência
-│   │   ├── config/
-│   │   │   └── config.go               <-- Lê as variáveis do .env
-│   │   ├── database/
-│   │   │   └── postgres.go             <-- Busca URLs vencidas, salva check_logs e incidents
-│   │   └── redis/
-│   │       └── publisher.go            <-- Publica eventos no Redis quando fica lento, cai ou volta
-│   ├── Dockerfile                      <-- Receita do contêiner do Go
-│   └── go.mod                          <-- Dependências do Go (driver Postgres e cliente Redis)
+│   │   ├── checker/           # Verificações HTTP e latência
+│   │   ├── config/            # Configurações
+│   │   ├── database/          # Comunicação com PostgreSQL
+│   │   └── redis/             # Publicação de eventos
+│   ├── Dockerfile
+│   ├── go.mod
+│   └── go.sum
 │
-├── notification-worker/                <-- 4ª PASTA (Python: O Mensageiro)
+├── notification-worker/      # Serviço de notificações (Python)
 │   ├── app/
-│   │   ├── core/
-│   │   │   └── __init__.py             <-- Conexão do Worker com PostgreSQL e Redis
-│   │   ├── senders/
-│   │   │   └── __init__.py             <-- Arquivos de envio de alerta (discord.py, slack.py, email.py)
-│   │   ├── __init__.py
-│   │   └── main.py                     <-- Escuta em loop os eventos publicados pelo Go no Redis
-│   ├── Dockerfile                      <-- Receita do contêiner do Worker
-│   └── requirements.txt                <-- Bibliotecas Python (redis, sqlalchemy, httpx)
+│   │   ├── core/              # Conexões com PostgreSQL e Redis
+│   │   ├── senders/           # Envio de notificações
+│   │   └── main.py            # Consumo de eventos do Redis
+│   ├── Dockerfile
+│   └── requirements.txt
 │
-├── .env                                <-- Senhas do Postgres, URL do Redis e chave secreta JWT
-└── docker-compose.yml                  <-- Sobe e conecta os 5 contêineres juntos
+├── .env                       # Variáveis de ambiente (local)
+├── .gitignore
+├── docker-compose.yml         # Orquestração dos contêineres
+├── LICENSE
+└── README.md
+```
+
+## ⚙️ Funcionalidades
+
+- [x] Estrutura inicial do projeto
+- [x] Configuração inicial do PostgreSQL
+- [x] Configuração inicial do Redis
+- [x] API FastAPI com rota de saúde (`/health`)
+- [x] Estrutura inicial do motor em Go
+- [ ] Autenticação com JWT
+- [ ] Cadastro e gerenciamento de monitores
+- [ ] Verificação periódica de disponibilidade
+- [ ] Registro de latência e histórico
+- [ ] Detecção e registro de incidentes
+- [ ] Sistema de notificações
+- [ ] Integração completa entre os serviços
+
+## 📌 Status
+
+🚧 **Em desenvolvimento**
+
+O projeto está sendo construído gradualmente, com foco em arquitetura de serviços, comunicação entre tecnologias, desempenho e boas práticas de desenvolvimento backend.
+
+---
+
+**Desenvolvido como projeto de estudo e aplicação prática de tecnologias backend.**
