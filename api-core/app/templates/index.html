@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>SitePulse - Ativar Monitoramento</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      margin: 0;
+    }
+    main {
+      background-color: #1e293b;
+      padding: 32px;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 500px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    h2 { margin-top: 0; color: #38bdf8; }
+    p { color: #94a3b8; margin-bottom: 24px; }
+    label { display: block; margin-bottom: 16px; font-size: 14px; font-weight: 600; color: #cbd5e1; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      margin-top: 6px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-size: 15px;
+    }
+    input:focus, select:focus { outline: none; border-color: #38bdf8; }
+    button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 8px;
+      background-color: #0284c7;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background-color: #0369a1; }
+    .btn-login {
+      display: block;
+      width: 100%;
+      padding: 11px;
+      margin-top: 12px;
+      background-color: transparent;
+      color: #38bdf8;
+      border: 1px solid #38bdf8;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: bold;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn-login:hover { background-color: rgba(56, 189, 248, 0.1); }
+  </style>
+</head>
+<body>
+  <main>
+    <h2>SitePulse 🚀</h2>
+    <p>Configure o monitoramento do seu site em 30 segundos.</p>
+
+    <form action="/cadastrar" method="POST">
+      <label>CNPJ da Empresa
+        <input type="text" id="cnpj" name="cnpj" placeholder="Apenas 14 números" maxlength="14" required
+               oninput="buscarCNPJ(this.value)">
+      </label>
+
+      <label id="label-razao">Razão Social
+        <input type="text" id="company_name" name="company_name" placeholder="Digite o CNPJ ou o nome da empresa..." required>
+      </label>
+
+      <label>Seu Nome (Responsável)
+        <input type="text" name="user_name" placeholder="Ex: Marcus Silva" required>
+      </label>
+
+      <label>E-mail do Responsável
+        <input type="email" name="email" placeholder="contato@empresa.com" required>
+      </label>
+
+      <label>Senha de Acesso
+        <input type="password" name="password" required>
+      </label>
+
+      <label>URL do Site para Monitorar
+        <input type="url" name="url" placeholder="https://seusite.com.br" required>
+      </label>
+
+      <label>Canal de Alerta
+        <select name="channel_type">
+          <option value="discord">Discord (Webhook)</option>
+          <option value="telegram">Telegram (Chat ID)</option>
+          <option value="email">E-mail</option>
+        </select>
+      </label>
+
+      <label>Destino do Alerta (Link do Webhook, Chat ID ou E-mail)
+        <input type="text" name="channel_target" required>
+      </label>
+
+      <button type="submit">Ativar Monitoramento</button>
+    </form>
+
+    <a href="/login" class="btn-login">Já tem conta? Faça login</a>
+  </main>
+
+  <script>
+    async function buscarCNPJ(valor) {
+      const cnpj = valor.replace(/\D/g, '');
+      const inputNome = document.getElementById('company_name');
+      const labelNome = document.getElementById('label-razao');
+
+      if (cnpj.length !== 14) return;
+
+      inputNome.value = '';
+      inputNome.placeholder = 'Consultando Receita Federal... ⏳';
+
+      const apis = [
+        ["https:", "", "brasilapi.com.br", "api", "cnpj", "v1", cnpj].join("/"),
+        ["https:", "", "minhareceita.org", cnpj].join("/")
+      ];
+
+      for (const url of apis) {
+        try {
+          const resp = await fetch(url);
+          if (resp.ok) {
+            const dados = await resp.json();
+            if (dados.razao_social) {
+              inputNome.value = dados.razao_social;
+              labelNome.firstChild.textContent = 'Razão Social (Validada na Receita ✅)\n';
+              return;
+            }
+          }
+        } catch (e) {}
+      }
+
+      inputNome.placeholder = 'Digite o nome da empresa...';
+      labelNome.firstChild.textContent = 'Razão Social (Preenchimento manual)\n';
+    }
+  </script>
+</body>
+</html>
