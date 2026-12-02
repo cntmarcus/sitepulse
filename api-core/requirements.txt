@@ -5,3 +5,9 @@ psycopg[binary]
 redis
 pydantic-settings
 python-dotenv
+httpx
+jinja2
+python-multipart
+passlib[bcrypt]
+bcrypt==4.0.1
+PyJWT
