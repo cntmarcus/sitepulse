@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>SitePulse - Dashboard</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background-color: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 40px 16px; margin: 0; }
+    main { background-color: #1e293b; padding: 32px; border-radius: 12px; width: 100%; max-width: 650px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    .topo { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 16px; margin-bottom: 24px; }
+    h2 { margin: 0; color: #38bdf8; }
+    .badge { padding: 6px 12px; border-radius: 999px; font-weight: bold; font-size: 13px; text-transform: uppercase; }
+    .pending { background-color: #334155; color: #cbd5e1; }
+    .up { background-color: #14532d; color: #86efac; }
+    .warning { background-color: #713f12; color: #fde047; }
+    .critical { background-color: #7f1d1d; color: #fca5a5; }
+    .card { background-color: #0f172a; padding: 20px; border-radius: 8px; border: 1px solid #334155; margin-bottom: 20px; }
+    label { display: block; margin-bottom: 16px; font-size: 14px; font-weight: 600; color: #cbd5e1; }
+    input, select { width: 100%; padding: 10px 12px; margin-top: 6px; border-radius: 6px; border: 1px solid #334155; background-color: #1e293b; color: #f8fafc; font-size: 15px; }
+    input:focus, select:focus { outline: none; border-color: #38bdf8; }
+
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; appearance: textfield; text-align: center; font-weight: bold; font-size: 17px; }
+    .controle-tempo { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    .btn-ajuste {
+      background-color: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      width: 52px;
+      height: 44px;
+      font-size: 22px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-ajuste:hover { background-color: #0284c7; border-color: #38bdf8; }
+    .explicacao {
+      background-color: #1e293b;
+      border-left: 3px solid #38bdf8;
+      padding: 10px 12px;
+      margin-top: 10px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: normal;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .btn { padding: 10px 16px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 14px; }
+    .btn-primary { background-color: #0284c7; color: white; }
+    .btn-primary:hover { background-color: #0369a1; }
+    .btn-warning { background-color: #d97706; color: white; }
+    .btn-success { background-color: #16a34a; color: white; }
+    .sair { color: #94a3b8; text-decoration: none; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="topo">
+      <div>
+        <h2>{{ org.name }}</h2>
+        <small style="color: #94a3b8;">CNPJ: {{ org.cnpj }} | Olá, {{ user.name }}</small>
+      </div>
+      <a href="/logout" class="sair">Sair</a>
+    </div>
+
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+        <strong>Status Atual do Monitor:</strong>
+        <span class="badge {{ monitor.current_status }}">
+          {{ monitor.current_status }} {% if not monitor.is_active %}(PAUSADO){% endif %}
+        </span>
+      </div>
+
+      <form action="/monitor/atualizar" method="POST">
+        <label>URL Monitorada
+          <input type="url" name="url" value="{{ monitor.url }}" required>
+        </label>
+
+        <label>Tempo limite de carregamento antes de avisar lentidão (em milissegundos)
+          <div class="controle-tempo">
+            <button type="button" class="btn-ajuste" title="Diminuir 0.5 segundo" onclick="mudarTempo(-500)">−</button>
+            
+            <input type="number" id="latency-input" name="warning_latency_ms" 
+                   value="{{ monitor.warning_latency_ms }}" 
+                   min="1500" max="30000" step="100" required
+                   style="margin-top: 0;"
+                   oninput="atualizarExplicacao()"
+                   onblur="garantirLimites()">
+            
+            <button type="button" class="btn-ajuste" title="Aumentar 0.5 segundo" onclick="mudarTempo(500)">+</button>
+          </div>
+
+          <div class="explicacao" id="texto-explicacao" data-intervalo="{{ monitor.interval_seconds }}">
+            🔄 <strong>Frequência:</strong> O robô testa seu site a cada <strong>{{ monitor.interval_seconds }} segundos</strong>.<br>
+            ⏱️ <strong>Limite de velocidade:</strong> Se na hora do teste o site demorar mais que <strong style="color: #38bdf8;">{{ (monitor.warning_latency_ms / 1000) | round(1) }} segundos</strong> ({{ monitor.warning_latency_ms }} ms) para abrir, você recebe um aviso.<br>
+            🛡️ <em>Mínimo de 1.5s (1500 ms) para evitar alertas falsos por oscilações normais da internet. Cada clique muda 0.5s.</em>
+          </div>
+        </label>
+
+        <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+      </form>
+
+      <form action="/monitor/toggle" method="POST" style="margin-top: 18px; border-top: 1px solid #1e293b; padding-top: 16px;">
+        {% if monitor.is_active %}
+          <button type="submit" class="btn btn-warning">⏸️ Pausar Monitoramento</button>
+        {% else %}
+          <button type="submit" class="btn btn-success">▶️ Reativar Monitoramento</button>
+        {% endif %}
+      </form>
+    </div>
+
+    <div class="card">
+      <strong>Canal de Alerta Configurado:</strong>
+      <form action="/canal/atualizar" method="POST" style="margin-top: 12px;">
+        <label>Tipo de Canal
+          <select name="channel_type">
+            <option value="discord" {% if canal.type == 'discord' %}selected{% endif %}>Discord (Webhook)</option>
+            <option value="telegram" {% if canal.type == 'telegram' %}selected{% endif %}>Telegram (Chat ID)</option>
+            <option value="email" {% if canal.type == 'email' %}selected{% endif %}>E-mail</option>
+          </select>
+        </label>
+
+        <label>Destino do Alerta (Link do Webhook, Chat ID ou E-mail)
+          <input type="text" name="channel_target" value="{{ canal.target }}" required>
+        </label>
+
+        <button type="submit" class="btn btn-primary">Atualizar Canal</button>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const caixaExplicacao = document.getElementById('texto-explicacao');
+    const INTERVALO_SEGUNDOS = Number(caixaExplicacao.dataset.intervalo) || 60;
+
+    function atualizarExplicacao() {
+      const valorDigitado = Number(document.getElementById('latency-input').value);
+      const ms = Math.max(1500, Math.min(30000, valorDigitado || 1500));
+      const seg = (ms / 1000).toFixed(1);
+
+      caixaExplicacao.innerHTML = `
+        🔄 <strong>Frequência:</strong> O robô testa seu site a cada <strong>${INTERVALO_SEGUNDOS} segundos</strong>.<br>
+        ⏱️ <strong>Limite de velocidade:</strong> Se na hora do teste o site demorar mais que <strong style="color: #38bdf8;">${seg} segundos</strong> (${ms} ms) para abrir, você recebe um aviso.<br>
+        🛡️ <em>Mínimo de 1.5s (1500 ms) para evitar alertas falsos por oscilações normais da internet. Cada clique muda 0.5s.</em>
+      `;
+    }
+
+    function garantirLimites() {
+      const input = document.getElementById('latency-input');
+      let valor = Number(input.value) || 1500;
+      if (valor < 1500) valor = 1500;
+      if (valor > 30000) valor = 30000;
+      input.value = valor;
+      atualizarExplicacao();
+    }
+
+    function mudarTempo(delta) {
+      const input = document.getElementById('latency-input');
+      input.value = (Number(input.value) || 1500) + delta;
+      garantirLimites();
+    }
+  </script>
+</body>
+</html>

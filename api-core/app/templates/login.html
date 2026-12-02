@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>SitePulse - Login</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background-color: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 60px 16px; margin: 0; }
+    main { background-color: #1e293b; padding: 32px; border-radius: 12px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    h2 { margin-top: 0; color: #38bdf8; }
+    p { color: #94a3b8; margin-bottom: 24px; }
+    label { display: block; margin-bottom: 16px; font-size: 14px; font-weight: 600; color: #cbd5e1; }
+    input { width: 100%; padding: 10px 12px; margin-top: 6px; border-radius: 6px; border: 1px solid #334155; background-color: #0f172a; color: #f8fafc; font-size: 15px; }
+    button { width: 100%; padding: 12px; margin-top: 8px; background-color: #0284c7; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; }
+    button:hover { background-color: #0369a1; }
+    .erro { background-color: #7f1d1d; color: #fecaca; padding: 10px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; }
+    a { color: #38bdf8; text-decoration: none; font-size: 14px; display: inline-block; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h2>Entrar no SitePulse 🔐</h2>
+    <p>Acesse o painel de monitoramento da sua empresa.</p>
+
+    {% if erro %}
+      <div class="erro">{{ erro }}</div>
+    {% endif %}
+
+    <form action="/login" method="POST">
+      <label>E-mail
+        <input type="email" name="email" placeholder="seu@email.com" required>
+      </label>
+
+      <label>Senha
+        <input type="password" name="password" required>
+      </label>
+
+      <button type="submit">Entrar</button>
+    </form>
+
+    <a href="/">Ainda não tem conta? Cadastre sua empresa</a>
+  </main>
+</body>
+</html>
