@@ -55,3 +55,4 @@ func getEnv(key, fallback string) string {
 	}
 	return fallback
 }
+// Motor concorrente de monitoramento
