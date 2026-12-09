@@ -1,95 +1,174 @@
 # 🚀 SitePulse
 
-**Monitoramento de disponibilidade e desempenho de aplicações e sites.**
+**Plataforma SaaS multi-tenant para monitoramento de disponibilidade e desempenho de aplicações web.**
 
-O SitePulse é um projeto em desenvolvimento que tem como objetivo monitorar sites e serviços web, verificando sua disponibilidade, latência e possíveis instabilidades.
+O **SitePulse** é um sistema distribuído projetado para monitorar sites e serviços HTTP de múltiplas organizações de forma isolada (**1 URL monitorada por empresa/CNPJ**), medir latência em tempo real, detectar quedas ou sobrecargas automaticamente e disparar alertas assíncronos por e-mail ou webhooks.
 
-A proposta é construir uma plataforma multi-tenant capaz de identificar quedas ou lentidão, registrar incidentes e notificar usuários automaticamente quando algum serviço apresentar problemas.
+---
 
-## 🛠️ Tecnologias utilizadas
+## 🏗️ Arquitetura e Separação de Responsabilidades
 
-- **Python + FastAPI** — API administrativa, onboarding e gerenciamento da aplicação.
-- **Go** — Motor de monitoramento e verificações HTTP simultâneas.
-- **PostgreSQL** — Banco de dados principal e histórico de medições/incidentes.
-- **Redis** — Cache e mensageria assíncrona (Pub/Sub) entre serviços.
-- **Docker & Docker Compose** — Containerização e orquestração do ambiente.
+O projeto é dividido em três serviços independentes e duas camadas de infraestrutura, comunicando-se de forma desacoplada:
 
-## 🏗️ Arquitetura do projeto
+* **Serviço 1: `api-core` (Python + FastAPI) — *O Cérebro Administrativo***
+  * **Responsabilidades:** Onboarding multi-tenant com consulta automática de CNPJ, cadastro e login seguro com **JWT** (cookies `HttpOnly`) e **`bcrypt`**, gerenciamento da URL única da organização (`monitors`), configuração dos canais de alerta e exibição do dashboard com histórico e SLA.
+  * **Arquitetura em Camadas:** Organizado em `routers/` (endpoints HTTP), `services/` (regras de negócio), `repositories/` (queries isoladas por `organization_id`) e `core/` (configurações via `Pydantic BaseSettings`, sessões SQLAlchemy e cliente Redis).
 
-O projeto está organizado em quatro componentes principais, separados por responsabilidade:
+* **Serviço 2: `monitoring-engine` (Go) — *O Operário de Alta Velocidade***
+  * **Responsabilidades:** Agendador contínuo (`time.Ticker`) que consulta no PostgreSQL as organizações prontas para checagem (`next_check_at`) e dispara requisições HTTP simultâneas usando **Goroutines** (`sync.WaitGroup`) e `pgxpool` com timeouts configuráveis.
+  * **Inteligência de Estado (Anti-Spam):** Registra todas as medições em `check_logs`, mas só abre/fecha registros em `incidents` e publica eventos no Redis quando ocorre uma **mudança real de estado** (`up` ↔ `warning` / `critical`).
 
+* **Serviço 3: `notification-worker` (Python) — *O Mensageiro Assíncrono***
+  * **Responsabilidades:** Inscrito no canal `sitepulse:alerts` do Redis (**Pub/Sub**). Consome os eventos de mudança de estado em tempo real, calcula a duração exata da indisponibilidade, consulta os canais ativos da organização no PostgreSQL e dispara alertas via **E-mail (SMTP)** ou **Discord/Webhooks** sem bloquear o motor de monitoramento.
 
+* **Infraestrutura Compartilhada (PostgreSQL 16 + Redis 7)**
+  * **PostgreSQL:** Persistência relacional com integridade referencial, constraint `UNIQUE` garantindo 1 monitor por organização e índices parciais (`idx_monitors_next_check` e `idx_incidents_open`) para otimizar as consultas do motor em Go.
+  * **Redis:** Barramento de mensageria em memória (**Pub/Sub**) para comunicação de baixa latência entre Go e Python.
+
+---
+
+## 🔄 Fluxo Ponta a Ponta
+
+```text
+[ Cliente / Navegador ]
+         │
+         ▼
+[ api-core (FastAPI) ] ──► Onboarding (CNPJ), Login JWT (HttpOnly) e Painel Web
+         │
+         ▼
+[ PostgreSQL 16 ] ◄──────┐
+         ▲               │ 1. Lê fila de monitores ativos (next_check_at)
+         │               │ 2. Executa pings HTTP concorrentes (Goroutines)
+         │               │ 3. Grava check_logs e abre/fecha incidents
+[ monitoring-engine (Go) ]
+         │
+         │ 4. Publica mudança de estado (critical / warning / up)
+         ▼
+[ Redis Pub/Sub (sitepulse:alerts) ]
+         │
+         │ 5. Consome evento em tempo real
+         ▼
+[ notification-worker (Python) ] ──► Dispara alertas via E-mail (SMTP) ou Discord/Webhook
+```
+
+---
+
+## 📁 Estrutura do Projeto
 
 ```text
 sitepulse/
 │
-├── api-core/                  # API administrativa (Python + FastAPI)
+├── api-core/                  # API administrativa e interface web (Python + FastAPI)
 │   ├── app/
-│   │   ├── core/              # Configurações, banco, Redis e segurança (JWT/Bcrypt)
-│   │   ├── models/            # Modelos das tabelas (SQLAlchemy)
-│   │   ├── repositories/      # Consultas e operações no banco
+│   │   ├── core/              # Configurações (BaseSettings), banco, Redis e JWT/Bcrypt
+│   │   ├── models/            # Modelos ORM das tabelas (SQLAlchemy)
+│   │   ├── repositories/      # Consultas isoladas por organization_id
 │   │   ├── routers/           # Endpoints HTTP (Onboarding, Login e Dashboard)
-│   │   ├── schemas/           # Validação de dados
 │   │   ├── services/          # Regras de negócio
 │   │   ├── templates/         # Interface web (Cadastro, Login e Painel)
 │   │   └── main.py            # Inicialização da API
 │   ├── Dockerfile
 │   └── requirements.txt
 │
-├── database/                  # Estrutura e regras de integridade do banco
+├── database/                  # Estrutura relacional e índices de performance
 │   └── schema.sql
 │
 ├── monitoring-engine/         # Motor de monitoramento concorrente (Go)
 │   ├── cmd/
 │   │   └── engine/
-│   │       └── main.go
-│   ├── internal/
-│   │   ├── checker/           # Verificações HTTP e latência
-│   │   ├── config/            # Configurações
-│   │   ├── database/          # Comunicação com PostgreSQL
-│   │   └── redis/             # Publicação de eventos
-│   ├── Dockerfile
+│   │       └── main.go        # Agendador, worker concorrente, incidentes e Redis Publisher
+│   ├── Dockerfile             # Multi-stage build (Alpine Linux)
 │   ├── go.mod
 │   └── go.sum
 │
-├── notification-worker/       # Serviço de notificações assíncronas (Python)
+├── notification-worker/       # Worker de notificações assíncronas (Python)
 │   ├── app/
-│   │   ├── core/              # Conexões com PostgreSQL e Redis
-│   │   ├── senders/           # Envio de notificações (Discord, Telegram, E-mail)
-│   │   └── main.py            # Consumo de eventos do Redis
+│   │   └── main.py            # Subscriber Redis e envio via SMTP / Discord / Webhook
 │   ├── Dockerfile
 │   └── requirements.txt
 │
-├── .env                       # Variáveis de ambiente (local)
+├── .env.example               # Modelo de variáveis de ambiente
 ├── .gitignore
-├── docker-compose.yml         # Orquestração dos contêineres
+├── docker-compose.yml         # Orquestração dos 5 contêineres
 ├── LICENSE
 └── README.md
 ```
 
+---
 
-## ⚙️ Funcionalidades
+## ⚙️ Funcionalidades Implementadas
 
-- [x] Estrutura inicial do projeto e orquestração com Docker
-- [x] Modelagem relacional e constraints no PostgreSQL (`schema.sql`)
-- [x] Configuração inicial do Redis
-- [x] API FastAPI com rota de saúde (`/health`)
-- [x] Onboarding multi-tenant com consulta automática de CNPJ na Receita Federal
-- [x] Autenticação com JWT (cookies `HttpOnly`) e senhas criptografadas com `bcrypt`
-- [x] Cadastro e gerenciamento de monitores e canais de alerta (`/dashboard`)
-- [x] Estrutura inicial do motor em Go
-- [ ] Verificação periódica de disponibilidade (Worker Pool em Go)
-- [ ] Registro de latência e histórico (`check_logs`)
-- [ ] Detecção automática de incidentes (`incidents`)
-- [ ] Sistema de notificações assíncronas via Redis
-- [ ] Integração completa entre os serviços
+* [x] Estrutura completa de microsserviços e orquestração com Docker Compose
+* [x] Modelagem relacional multi-tenant (`1 URL por organização`) e índices parciais no PostgreSQL (`schema.sql`)
+* [x] API FastAPI estruturada em camadas com rota de saúde (`/health`) e Swagger (`/docs`)
+* [x] Onboarding multi-tenant com consulta automática de CNPJ na Receita Federal
+* [x] Autenticação segura com **JWT** (cookies `HttpOnly`) e hash de senhas com **`bcrypt`**
+* [x] Cadastro e gerenciamento do monitor e canais de alerta (`/dashboard`)
+* [x] Motor concorrente em **Go** com agendamento dinâmico (`next_check_at`) e *Goroutines*
+* [x] Registro contínuo de latência e histórico de disponibilidade (`check_logs`)
+* [x] Detecção automática de mudança de estado e cálculo de downtime (`incidents`)
+* [x] Sistema de notificações assíncronas via **Redis Pub/Sub** com envio real por E-mail (SMTP) e Webhooks
 
-## 📌 Status
-
-🚧 **Em desenvolvimento**
-
-O projeto está sendo construído gradualmente, com foco em arquitetura de serviços, isolamento multi-tenant, comunicação entre tecnologias, desempenho e boas práticas de desenvolvimento backend.
 
 ---
 
-**Desenvolvido como projeto de estudo e aplicação prática de tecnologias backend.**
+## 🖥️ Por que uma Interface Web (HTML + Jinja2)?
+
+Embora o **SitePulse** seja um projeto com foco 100% em engenharia backend, foi desenvolvida uma interface web própria (servida diretamente pelo FastAPI via **Jinja2**) por três motivos práticos:
+
+* **Simular uma experiência real de SaaS:** Permite que qualquer pessoa que baixe o projeto teste o fluxo completo de cadastro, login e gerenciamento de monitores no navegador, sem precisar enviar payloads JSON manualmente pelo Swagger ou Postman.
+* **Facilitar a inserção e validação de dados:** O formulário de onboarding consulta automaticamente o CNPJ nas APIs públicas (**BrasilAPI** com fallback para **Minha Receita**), preenchendo a Razão Social em tempo real e reduzindo erros de digitação antes mesmo de os dados chegarem ao banco.
+* **Manter a arquitetura leve e sem complexidade desnecessária:** Usar HTML, CSS e JavaScript puro renderizados no servidor evita a sobrecarga de manter um projeto frontend separado (como React ou Next.js), mantendo o foco total na performance do motor em Go, na mensageria com Redis e na segurança da API.
+
+
+---
+
+## 🚀 Como Executar o Projeto
+
+### 1. Pré-requisitos
+* **Docker** e **Docker Compose** instalados.
+
+### 2. Clonar o repositório
+```bash
+git clone https://github.com
+cd sitepulse
+```
+
+### 3. Configurar as variáveis de ambiente
+Copie o arquivo de exemplo `.env.example` para `.env` e preencha suas credenciais:
+```bash
+cp .env.example .env
+```
+
+*(Opcional: Para habilitar o envio real de e-mails pelo Gmail, preencha `SMTP_USER` e gere uma **Senha de App** de 16 caracteres na sua Conta Google para o campo `SMTP_PASSWORD`).*
+
+### 4. Subir todos os serviços com Docker Compose
+```bash
+docker compose up -d --build
+```
+
+Após a inicialização, os seguintes serviços estarão ativos:
+* **Painel Web / API FastAPI:** `http://localhost:8000`
+* **Documentação Interativa (Swagger):** `http://localhost:8000/docs`
+* **PostgreSQL:** `localhost:5432`
+* **Redis:** `localhost:6379`
+
+### 5. Comandos Úteis
+* **Acompanhar logs do motor Go e do worker Python em tempo real:**
+  ```bash
+  docker compose logs -f monitoring-engine notification-worker
+  ```
+* **Verificar status dos contêineres:**
+  ```bash
+  docker compose ps
+  ```
+* **Encerrar os serviços:**
+  ```bash
+  docker compose down
+  ```
+
+---
+
+## 📌 Status
+
+✅ **Concluído (v1.0)** — Arquitetura distribuída integrada e containerizada, desenvolvida com foco em engenharia backend, concorrência em Go, mensageria assíncrona com Redis e isolamento multi-tenant.
