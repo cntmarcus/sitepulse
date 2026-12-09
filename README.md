@@ -123,6 +123,11 @@ Embora o **SitePulse** seja um projeto com foco 100% em engenharia backend, foi 
 
 ---
 
+* **Painel de Controle Interativo (`/dashboard`):** Exibe o status atual da aplicação com *badges* dinâmicos (`pending`, `up`, `warning`, `critical`), permite ajustar o limite de latência (`warning_latency_ms`) com botões de incremento rápido de até (`±1500ms`), uma trava mínima de `1.5s  para evitar alertas falsos por oscilações de rede, pausar/reativar a checagem (`is_active`) e atualizar o canal de alerta em tempo real.
+
+
+---
+
 ## 🚀 Como Executar o Projeto
 
 ### 1. Pré-requisitos
