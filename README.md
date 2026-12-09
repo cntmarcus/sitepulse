@@ -129,10 +129,9 @@ Certifique-se de ter o **Docker** e o **Docker Compose** instalados na sua máqu
 
 ### 2. Clonar o repositório
 ```bash
-git clone https://github.com
+git clone https://github.com/cntmarcus/sitepulse.git
 cd sitepulse
 ```
-
 ### 3. Configurar as variáveis de ambiente
 Copie o arquivo de exemplo para criar o seu `.env` e preencha as credenciais necessárias:
 ```bash
