@@ -119,10 +119,6 @@ Embora o **SitePulse** seja um projeto com foco 100% em engenharia backend, foi 
 * **Simular uma experiência real de SaaS:** Permite que qualquer pessoa que baixe o projeto teste o fluxo completo de cadastro, login e gerenciamento de monitores no navegador, sem precisar enviar payloads JSON manualmente pelo Swagger ou Postman.
 * **Facilitar a inserção e validação de dados:** O formulário de onboarding consulta automaticamente o CNPJ nas APIs públicas (**BrasilAPI** com fallback para **Minha Receita**), preenchendo a Razão Social em tempo real e reduzindo erros de digitação antes mesmo de os dados chegarem ao banco.
 * **Manter a arquitetura leve e sem complexidade desnecessária:** Usar HTML, CSS e JavaScript puro renderizados no servidor evita a sobrecarga de manter um projeto frontend separado (como React ou Next.js), mantendo o foco total na performance do motor em Go, na mensageria com Redis e na segurança da API.
-
-
----
-
 * **Painel de Controle Interativo (`/dashboard`):** Exibe o status atual da aplicação com *badges* dinâmicos (`pending`, `up`, `warning`, `critical`), permite ajustar o limite de latência (`warning_latency_ms`) com botões de incremento rápido de até (`±1500ms`), uma trava mínima de `1.5s  para evitar alertas falsos por oscilações de rede, pausar/reativar a checagem (`is_active`) e atualizar o canal de alerta em tempo real.
 
 
