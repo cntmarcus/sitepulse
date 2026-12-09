@@ -111,23 +111,21 @@ sitepulse/
 
 
 ---
-
 ## 🖥️ Por que uma Interface Web (HTML + Jinja2)?
 
-Embora o **SitePulse** seja um projeto com foco 100% em engenharia backend, foi desenvolvida uma interface web própria (servida diretamente pelo FastAPI via **Jinja2**) por três motivos práticos:
+Embora o **SitePulse** seja um projeto com foco em engenharia backend, foi desenvolvida uma interface web própria — servida diretamente pelo FastAPI via **Jinja2** — para tornar o uso e a avaliação do sistema muito mais fluidos:
 
-* **Simular uma experiência real de SaaS:** Permite que qualquer pessoa que baixe o projeto teste o fluxo completo de cadastro, login e gerenciamento de monitores no navegador, sem precisar enviar payloads JSON manualmente pelo Swagger ou Postman.
-* **Facilitar a inserção e validação de dados:** O formulário de onboarding consulta automaticamente o CNPJ nas APIs públicas (**BrasilAPI** com fallback para **Minha Receita**), preenchendo a Razão Social em tempo real e reduzindo erros de digitação antes mesmo de os dados chegarem ao banco.
-* **Manter a arquitetura leve e sem complexidade desnecessária:** Usar HTML, CSS e JavaScript puro renderizados no servidor evita a sobrecarga de manter um projeto frontend separado (como React ou Next.js), mantendo o foco total na performance do motor em Go, na mensageria com Redis e na segurança da API.
-* **Painel de Controle Interativo (`/dashboard`):** Exibe o status atual da aplicação com *badges* dinâmicos (`pending`, `up`, `warning`, `critical`), permite ajustar o limite de latência (`warning_latency_ms`) com botões de incremento rápido de até (`±1500ms`), uma trava mínima de `1.5s  para evitar alertas falsos por oscilações de rede, pausar/reativar a checagem (`is_active`) e atualizar o canal de alerta em tempo real.
-
+* **Experiência real de SaaS:** Permite testar todo o fluxo de cadastro, login e gerenciamento de monitores direto no navegador, dispensando o envio manual de payloads JSON via Swagger ou Postman.
+* **Onboarding inteligente com consulta de CNPJ:** O formulário consulta automaticamente APIs públicas (**BrasilAPI**, com fallback para **Minha Receita**), preenchendo a Razão Social em tempo real e evitando erros antes mesmo de os dados chegarem ao banco.
+* **Arquitetura leve e focada:** Renderizar HTML, CSS e JavaScript puro no servidor elimina a complexidade de manter um projeto frontend separado (como React ou Next.js), mantendo o protagonismo na performance do motor em Go, na mensageria com Redis e na segurança da API.
+* **Painel de Controle Interativo (`/dashboard`):** Exibe o status das aplicações com *badges* dinâmicos (`pending`, `up`, `warning`, `critical`), permite pausar/reativar checagens (`is_active`), atualizar canais de alerta em tempo real e ajustar o limite de latência (`warning_latency_ms`) com botões de incremento rápido (`±1500ms`) e trava mínima de `1.5s` contra falsos positivos por oscilação de rede.
 
 ---
 
 ## 🚀 Como Executar o Projeto
 
 ### 1. Pré-requisitos
-* **Docker** e **Docker Compose** instalados.
+Certifique-se de ter o **Docker** e o **Docker Compose** instalados na sua máquina.
 
 ### 2. Clonar o repositório
 ```bash
@@ -136,40 +134,52 @@ cd sitepulse
 ```
 
 ### 3. Configurar as variáveis de ambiente
-Copie o arquivo de exemplo `.env.example` para `.env` e preencha suas credenciais:
+Copie o arquivo de exemplo para criar o seu `.env` e preencha as credenciais necessárias:
 ```bash
 cp .env.example .env
 ```
 
-*(Opcional: Para habilitar o envio real de e-mails pelo Gmail, preencha `SMTP_USER` e gere uma **Senha de App** de 16 caracteres na sua Conta Google para o campo `SMTP_PASSWORD`).*
+> **💡 E-mails reais (Opcional):** Para habilitar disparos via Gmail, preencha o `SMTP_USER` e gere uma **Senha de App** de 16 caracteres nas configurações da sua Conta Google para usar no campo `SMTP_PASSWORD`.
 
-### 4. Subir todos os serviços com Docker Compose
+### 4. Subir os serviços com Docker Compose
 ```bash
 docker compose up -d --build
 ```
 
-Após a inicialização, os seguintes serviços estarão ativos:
-* **Painel Web / API FastAPI:** `http://localhost:8000`
-* **Documentação Interativa (Swagger):** `http://localhost:8000/docs`
-* **PostgreSQL:** `localhost:5432`
-* **Redis:** `localhost:6379`
+Assim que os contêineres iniciarem, os seguintes serviços estarão disponíveis:
 
-### 5. Comandos Úteis
+| Serviço | Endereço / Porta |
+| :--- | :--- |
+| **Painel Web / API FastAPI** | `http://localhost:8000` |
+| **Documentação Interativa (Swagger)** | `http://localhost:8000/docs` |
+| **PostgreSQL** | `localhost:5432` |
+| **Redis** | `localhost:6379` |
+
+### 5. Acessando e Testando o Sistema
+
+* **No seu navegador:** Acesse **`http://localhost:8000`** (cadastro), **`http://localhost:8000/login`** ou **`http://localhost:8000/dashboard`**.
+* **No campo "URL Monitorada" (dentro do painel):**
+  > ⚠️ **Atenção:** Não utilize `localhost` ou `127.0.0.1` neste campo, pois dentro da rede do Docker esses endereços apontam para o próprio contêiner e não enxergam a API.
+  > * Para monitorar o próprio sistema, cadastre: **`http://api-core:8000`**
+  > * Ou utilize qualquer endereço público da internet, como **`https://google.com`**
+
+### 6. Comandos Úteis
+
 * **Acompanhar logs do motor Go e do worker Python em tempo real:**
   ```bash
   docker compose logs -f monitoring-engine notification-worker
   ```
-* **Verificar status dos contêineres:**
+* **Verificar o status dos contêineres:**
   ```bash
   docker compose ps
   ```
-* **Encerrar os serviços:**
+* **Encerrar todos os serviços:**
   ```bash
   docker compose down
   ```
 
 ---
 
-## 📌 Status
+## 📌 Status do Projeto
 
-✅ **Concluído (v1.0)** — Arquitetura distribuída integrada e containerizada, desenvolvida com foco em engenharia backend, concorrência em Go, mensageria assíncrona com Redis e isolamento multi-tenant.
+✅ **Concluído (v1.0)** — Arquitetura distribuída, integrada e containerizada, desenvolvida com foco em engenharia backend, concorrência em Go, mensageria assíncrona com Redis e isolamento *multi-tenant*.
